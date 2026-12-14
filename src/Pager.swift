@@ -589,6 +589,7 @@ struct Options {
     var actionIcon: [Int: String] = [:]
     var actionFill: [Int: NSColor] = [:]
     var actionText: [Int: NSColor] = [:]
+    var actionCloses: Set<Int> = []
     var copies: [Action] = []
     var sparkline: [Double] = []
     var audio: [Action] = []
@@ -601,6 +602,7 @@ struct Options {
     var accent = NSColor(calibratedRed: 0.78, green: 1.0, blue: 0.0, alpha: 1.0)
     var compact = false
     var pinned = false
+    var keepOpen = false
     var sound = ""
     var stack = Slots.Mode.vertical
     var offset = CGPoint.zero
@@ -651,6 +653,10 @@ struct Options {
             case "--action-text":
                 if let n = next, let c = colour(n), let last = options.actions.indices.last { options.actionText[last] = c }
                 index += 1
+            // Takes no value: in a --keep-open panel this is the button that
+            // ends it, such as a Done. Without --keep-open every button does.
+            case "--action-close":
+                if let last = options.actions.indices.last { options.actionCloses.insert(last) }
             case "--image":     options.image = next ?? ""; index += 1
             case "--video":     options.video = next ?? ""; index += 1
             case "--media-height": options.mediaHeight = CGFloat(Double(next ?? "") ?? 0); index += 1
@@ -667,6 +673,7 @@ struct Options {
             case "--sound":     options.sound = next ?? ""; index += 1
             case "--compact":   options.compact = true
             case "--pinned":    options.pinned = true
+            case "--keep-open": options.keepOpen = true
             case "--action", "--copy", "--audio", "--choose":
                 if let n = next, let split = n.firstIndex(of: ":") {
                     let item = Action(label: String(n[n.startIndex..<split]),
@@ -2347,10 +2354,7 @@ final class Pager: NSObject, NSWindowDelegate, NSMenuDelegate {
 
     @objc private func runAction(_ sender: NSButton) {
         guard let command = sender.identifier?.rawValue else { return }
-        let label = options.actions.indices.contains(sender.tag) ? options.actions[sender.tag].label : ""
-        if !label.isEmpty { emit(label) }
-        if !command.isEmpty { shell(command) }
-        close("answered", [("answer", label)])
+        press(sender.tag, command)
     }
 
     /// Marking a row is not the same as answering the panel: you are going down
@@ -2367,10 +2371,23 @@ final class Pager: NSObject, NSWindowDelegate, NSMenuDelegate {
 
     @objc private func runMenuAction(_ sender: NSMenuItem) {
         guard let command = sender.representedObject as? String else { return }
-        let label = options.actions.indices.contains(sender.tag) ? options.actions[sender.tag].label : ""
+        press(sender.tag, command, [("via", "menu")])
+    }
+
+    /// Normally a press is the answer and closes the panel. With --keep-open it
+    /// is one click in a stream: the label goes out as it happens and the panel
+    /// waits for the next, until a button marked --action-close or a dismiss.
+    private func press(_ position: Int, _ command: String, _ extra: [(String, Any)] = []) {
+        // The fade-out takes a moment; a click inside it must not answer twice.
+        guard !ending else { return }
+        let label = options.actions.indices.contains(position) ? options.actions[position].label : ""
         if !label.isEmpty { emit(label) }
         if !command.isEmpty { shell(command) }
-        close("answered", [("answer", label), ("via", "menu")])
+        if options.keepOpen && !options.actionCloses.contains(position) {
+            Log.write("chose", [("choice", label), ("title", options.title)] + extra)
+        } else {
+            close("answered", [("answer", label)] + extra)
+        }
     }
 
     @objc private func copyValue(_ sender: NSMenuItem) {
@@ -2594,6 +2611,16 @@ let EXAMPLES = """
           --action "Ship it:./publish.sh take3" \\
           --action "Redo:./record.sh"
 
+  Several things to open from one panel. --keep-open runs each button and
+  stays up, printing every clicked label on its own line as it happens;
+  --action-close marks the button that ends it.
+
+    pager --title "Review: 2 docs and the build" --pinned --keep-open \\
+          --action "Checklist:open ~/review/CHECKLIST.md" \\
+          --action "Design doc:open ~/review/design.md" \\
+          --action "Open build:open https://staging.example.com" \\
+          --action "Done:" --action-close
+
   A list to go down, one row per clip. --choose puts a button on every row,
   {} becomes that row's name and {path} its file. Marking one keeps the
   panel open, so you can work through the whole list.
@@ -2759,6 +2786,9 @@ enum Main {
               --action-icon <n|path> decorate the action just declared
               --action-fill "#hex"   its background
               --action-text "#hex"   its label colour
+              --action-close         with --keep-open, this action closes the panel
+              --keep-open            clicking an action runs it and stays open; each
+                                     label goes to stdout as it is clicked
               --image <path>         a still or an animated GIF
               --video <path>         inline video with controls
               --audio "Name:path"    a player row with a waveform, repeatable

@@ -38,6 +38,8 @@ decision while the user is in another window. One panel, then get on with it.
     --chip <text>           caption under the title. repeatable
     --sparkline "1,4,3,9"   a small line chart
     --action "Label:cmd"    a button that runs a shell command. repeatable
+    --keep-open             clicks run their action and the panel stays up
+    --action-close          after an --action: with --keep-open, this one closes it
     --copy "Label:text"     a right click entry that copies text. repeatable
     --accent "#rrggbb"      see colours below
     --seconds <n>           time on screen. default 180
@@ -160,7 +162,7 @@ its countdown while anything plays, so a voice message never gets cut off.
 
 `--choose` is for going down a list. `{}` becomes the row's name and `{path}`
 its file. Marking a row runs the command and leaves the panel open, unlike
-`--action`, which answers the panel and closes it.
+`--action`, which answers the panel and closes it (unless `--keep-open`).
 
 Use it when:
 
@@ -190,6 +192,27 @@ that took ninety seconds to return. Nothing needs resuming.
 Keep the ceiling in mind: a blocked command has a time limit, so pass
 `--seconds` and treat an empty answer as "no reply", falling back to asking in
 the terminal. Never block on a question that does not need an answer.
+
+## More than one thing to open: `--keep-open`
+
+Without it, every click closes the panel, so a panel with five things to open
+only ever opens one. Whenever a panel has **more than one thing to open** (a
+checklist, design docs, screenshots in Preview, the app, a second window), add
+`--keep-open` and a Done button marked with `--action-close`, and pin it:
+
+```bash
+pager --title "Your review: 3 things to open" --pinned --keep-open \
+      --action "Checklist:open -a TextEdit ~/review/REVIEW.md" \
+      --action "Screenshots:open -a Preview ~/review/shots" \
+      --action "Open game:open https://staging.example.com" \
+      --action "Done:" --action-close &
+```
+
+Each click runs its command and prints its label on its own line as it
+happens; pager exits when Done is clicked or the panel is dismissed. Read the
+output as a stream (`| while read -r label; do ...; done`) if you need to know
+what was opened. Never relaunch the panel in a loop to keep it on screen; that
+is what this flag replaces. Keep plain `--action` panels for a single answer.
 
 ## Styled text
 
@@ -240,6 +263,7 @@ pager log --source deploy --json
 ```
 
 Events are `shown`, `answered`, `chose`, `dismissed`, `snoozed` and `expired`.
+`chose` is a `--choose` mark or a click in a `--keep-open` panel; neither ends it.
 A `shown` event carries the calling command, the working directory, and every
 option the panel was given. The events that end a panel carry how long it was
 up, and `answered` carries which button was pressed.

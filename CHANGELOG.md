@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+**Panels that stay open while you click.** `--keep-open` makes a button run its
+command and leave the panel on screen, so one panel can open a checklist, two
+documents and a build in turn. Put `--action-close` after the action that
+should finish it, such as a Done; dismissing it works too. Each clicked label
+is printed on its own line as it happens, and pager exits when the panel
+closes, so a script can read the clicks as a stream. Without `--keep-open`
+nothing changes: a click still answers and closes the panel.
+
 ## 1.1.3
 
 **Idle means idle.** Every age and time-left label had its own once-a-second

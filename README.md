@@ -79,7 +79,7 @@ pager --examples
 
 ## Actions and answers
 
-Add a button with `--action "Label:command"`. The option is repeatable. Clicking a button runs its command through `/bin/sh`, prints the button label to `stdout`, and closes the panel.
+Add a button with `--action "Label:command"`. The option is repeatable. Clicking a button runs its command through `/bin/sh`, prints the button label to `stdout`, and closes the panel. To keep the panel open across clicks, see [Several things to open](#several-things-to-open) below.
 
 ```sh
 pager --title "Deploy failed on production" \
@@ -120,6 +120,33 @@ The caller waits while the panel is open. It receives `Ship it`, `Not yet`, or a
 Buttons can have an SF Symbol or image, their own fill color, and their own text color. Put `--action-icon`, `--action-fill`, or `--action-text` immediately after the action they should decorate.
 
 ![A panel with a GitHub-styled action](docs/brand.png)
+
+### Several things to open
+
+When one panel offers several things to open (a checklist, two design documents, the build), add `--keep-open`. Each click runs its command and the panel stays up for the next one. Put `--action-close` right after the action that should finish, such as a **Done** button. Dismissing the panel ends it too.
+
+```sh
+pager --title "Review: 2 docs and the build" \
+  --source "release" \
+  --keep-open --pinned \
+  --action "Checklist:open ~/review/CHECKLIST.md" \
+  --action "Design doc:open ~/review/design.md" \
+  --action "Open build:open https://staging.example.com" \
+  --action "Done:" --action-close
+```
+
+In this mode each clicked label is printed to `stdout` on its own line as soon as it is clicked, and `pager` exits when the panel closes. A script can read the clicks as a stream:
+
+```sh
+pager --title "Review" --keep-open --pinned \
+  --action "Design doc:open ~/review/design.md" \
+  --action "Done:" --action-close |
+while read -r label; do
+  echo "opened: $label"
+done
+```
+
+Use `--pinned` with it, so the timer cannot close a review that is half done. Without `--keep-open` nothing changes: every button closes the panel, and `--action-close` has no effect.
 
 ## Text, charts, and media
 
