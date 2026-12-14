@@ -16,12 +16,12 @@ appeared, so a pinned failure still says when it happened hours later.
 
 **A calmer panel.** The four controls (collapse, pin, remind, dismiss) appear
 only while the pointer is over the panel, in the time's place, so a panel at
-rest shows its message and nothing else. The header row is one size, with only
-weight and the accent telling the app, source and subtitle apart, and the title
-sits right under it. A panel with no app or source puts the time on the
-title's first line, and a long title there wraps instead of being cut off.
-Captions under the title are small tags. Text that was grey is full colour,
-because grey reads as disabled.
+rest shows its message and nothing else. The header row is one size, and the
+title sits right under it. White carries the app, title and body; one soft grey
+carries the detail (subtitle, time, later tags). The fainter grey that read as
+disabled is gone. A panel with no app or source puts the time on the title's
+first line, and a long title there wraps instead of being cut off. Captions
+under the title are small tags.
 
 ## 1.1.3
 

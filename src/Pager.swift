@@ -334,8 +334,9 @@ final class HeaderSlot: NSView {
     }
 }
 
-/// A small tag under the title. A faint fill sets it apart from the body text
-/// without dimming it: grey text reads as disabled.
+/// A small tag under the title. A faint fill sets it apart from the body text.
+/// The first tag is white, the rest one soft grey; the faint grey of old read
+/// as disabled.
 final class Chip: NSView {
     init(_ text: String, theme: Theme, emphasis: Bool) {
         super.init(frame: .zero)
@@ -344,7 +345,7 @@ final class Chip: NSView {
         layer?.backgroundColor = NSColor.white.withAlphaComponent(0.09).cgColor
         let label = NSTextField(labelWithString: text)
         label.font = emphasis ? theme.font(10.5, .semibold) : theme.font(10.5, .regular)
-        label.textColor = .labelColor
+        label.textColor = emphasis ? .labelColor : .secondaryLabelColor
         label.lineBreakMode = .byTruncatingTail
         label.translatesAutoresizingMaskIntoConstraints = false
         addSubview(label)
@@ -1989,9 +1990,10 @@ final class Pager: NSObject, NSWindowDelegate, NSMenuDelegate {
 
         // Header carries identity on the left and every control on the right.
         // Who raised this belongs at the top, not stranded in a row underneath
-        // the message where it reads as a second set of buttons. One size and
-        // full colour throughout; only weight and the accent tell its parts
-        // apart. Mixed sizes looked unfinished, and grey text reads as disabled.
+        // the message where it reads as a second set of buttons. One size
+        // throughout. Two inks: white for who (app, source in its accent), one
+        // soft grey for the detail (subtitle, time). The fainter grey this used
+        // to have read as disabled, and all white had no hierarchy at all.
         var identity: [NSView] = []
         if let icon = identityIcon() { identity.append(icon) }
         if !options.app.isEmpty {
@@ -2001,7 +2003,7 @@ final class Pager: NSObject, NSWindowDelegate, NSMenuDelegate {
             identity.append(text(options.source, 11, .semibold, options.accent))
         }
         if !options.subtitle.isEmpty {
-            identity.append(text(options.subtitle, 11, .regular, .labelColor))
+            identity.append(text(options.subtitle, 11, .regular, .secondaryLabelColor))
         }
 
         compactButton = Glyph(symbol: options.compact ? "chevron.down" : "chevron.up",
@@ -2023,7 +2025,7 @@ final class Pager: NSObject, NSWindowDelegate, NSMenuDelegate {
         var stamp: NSTextField?
         if options.timestamp {
             stamp = text(DateFormatter.localizedString(from: shownAt, dateStyle: .none, timeStyle: .short),
-                         11, .regular, .labelColor)
+                         11, .regular, .secondaryLabelColor)
         }
         let slot = HeaderSlot(stamp: stamp, controls: controls)
         blur.onHover = { [weak slot] in slot?.reveal($0) }
