@@ -209,6 +209,8 @@ pager --title "Three takes, pick one" \
 
 ## Window behavior
 
+The header shows the time the panel appeared, in your locale's format; hover it for the full date. `--no-timestamp` leaves it out.
+
 Panel controls (top right):
 
 - **Collapse**: Minimizes the panel to a single line.
@@ -315,15 +317,18 @@ Tell the agent to wait for `stdout` and continue only when it reads `Continue`. 
 | `--accent "#rrggbb"` | Accent color used for the source, chart, progress line, and selection state. Default: `#c8ff00`. |
 | `--width <points>` | Requested panel width. It is scaled for the display and capped to the visible screen. |
 | `--compact` | Open in collapsed form. |
+| `--no-timestamp` | Leave out the time the panel appeared, shown in the header by default. |
 
 ### Actions and copying
 
 | Option | Meaning |
 | --- | --- |
-| `--action "Label:command"` | Add a button. Clicking it prints `Label`, starts `command` through `/bin/sh`, and closes the panel. Repeatable. The command may be empty. |
+| `--action "Label:command"` | Add a button. Clicking it prints `Label`, starts `command` through `/bin/sh`, and closes the panel (unless `--keep-open`). Repeatable. The command may be empty. |
 | `--action-icon <symbol\|path>` | Give the preceding action an SF Symbol or image. |
 | `--action-fill "#rrggbb"` | Set the preceding action's background color. |
 | `--action-text "#rrggbb"` | Set the preceding action's text color. |
+| `--action-close` | In a `--keep-open` panel, make the preceding action close the panel, such as a Done button. |
+| `--keep-open` | Clicking an action runs it and leaves the panel open. Each clicked label is printed on its own line as it happens; `pager` exits when the panel closes. |
 | `--copy "Label:text"` | Add a right-click menu entry that copies `text`. Repeatable. The title is always available separately as Copy title. |
 
 The first colon separates the label from the command or copied value. Later colons are kept, so URLs and other colon-containing values work as expected.

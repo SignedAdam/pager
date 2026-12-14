@@ -46,6 +46,7 @@ decision while the user is in another window. One panel, then get on with it.
     --sound <name|path>     see sounds below. silent by default
     --pinned                stays until dismissed
     --compact               starts collapsed
+    --no-timestamp          hide the time it appeared, shown by default
     --stack vertical|cascade|none
     --gap <points>          space between stacked panels. default 12
 

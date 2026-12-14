@@ -137,7 +137,7 @@ final class Pill: NSButton {
             self.image = NSImage(systemSymbolName: symbol, accessibilityDescription: title)?
                 .withSymbolConfiguration(config)
             self.imagePosition = .imageOnly
-            self.contentTintColor = .secondaryLabelColor
+            self.contentTintColor = .labelColor
             self.toolTip = title
         } else {
             self.attributedTitle = NSAttributedString(string: title, attributes: [
@@ -199,7 +199,7 @@ final class Pill: NSButton {
         let alpha = lit ? 0.22 : (hovering ? hover : idle)
         let base = lit ? tint : NSColor.white
         layer?.backgroundColor = base.withAlphaComponent(alpha).cgColor
-        if square { contentTintColor = lit ? tint : .secondaryLabelColor }
+        if square { contentTintColor = lit ? tint : .labelColor }
     }
 }
 
@@ -268,14 +268,15 @@ final class Surface: NSVisualEffectView {
     }
 }
 
-/// A small dim label. Used instead of joining metadata with separators,
-/// which is what made the old meta row read as a run-on sentence.
+/// A small caption label. Used instead of joining metadata with separators,
+/// which is what made the old meta row read as a run-on sentence. Full
+/// colour: grey text reads as disabled.
 final class Chip: NSView {
     init(_ text: String, theme: Theme, emphasis: Bool) {
         super.init(frame: .zero)
         let label = NSTextField(labelWithString: text)
         label.font = emphasis ? theme.font(10.5, .semibold) : theme.font(10.5, .regular)
-        label.textColor = emphasis ? .secondaryLabelColor : .tertiaryLabelColor
+        label.textColor = .labelColor
         label.lineBreakMode = .byTruncatingTail
         label.translatesAutoresizingMaskIntoConstraints = false
         addSubview(label)
@@ -471,7 +472,7 @@ final class AudioRow: NSStackView {
 
         let length = NSTextField(labelWithString: Clip.clock(clip.duration))
         length.font = theme.font(10, .regular)
-        length.textColor = .tertiaryLabelColor
+        length.textColor = .labelColor
         length.alignment = .right
         length.translatesAutoresizingMaskIntoConstraints = false
         length.widthAnchor.constraint(equalToConstant: (30 * theme.scale).rounded()).isActive = true
@@ -603,6 +604,7 @@ struct Options {
     var compact = false
     var pinned = false
     var keepOpen = false
+    var timestamp = true
     var sound = ""
     var stack = Slots.Mode.vertical
     var offset = CGPoint.zero
@@ -674,6 +676,7 @@ struct Options {
             case "--compact":   options.compact = true
             case "--pinned":    options.pinned = true
             case "--keep-open": options.keepOpen = true
+            case "--no-timestamp": options.timestamp = false
             case "--action", "--copy", "--audio", "--choose":
                 if let n = next, let split = n.firstIndex(of: ":") {
                     let item = Action(label: String(n[n.startIndex..<split]),
@@ -1895,7 +1898,7 @@ final class Pager: NSObject, NSWindowDelegate, NSMenuDelegate {
         }
         guard let image else { return nil }
         let view = NSImageView(image: image)
-        view.contentTintColor = .secondaryLabelColor
+        view.contentTintColor = .labelColor
         view.translatesAutoresizingMaskIntoConstraints = false
         NSLayoutConstraint.activate([
             view.widthAnchor.constraint(equalToConstant: 13 * theme.scale),
@@ -1918,17 +1921,19 @@ final class Pager: NSObject, NSWindowDelegate, NSMenuDelegate {
 
         // Header carries identity on the left and every control on the right.
         // Who raised this belongs at the top, not stranded in a row underneath
-        // the message where it reads as a second set of buttons.
+        // the message where it reads as a second set of buttons. One size and
+        // full colour throughout; only weight and the accent tell its parts
+        // apart. Mixed sizes looked unfinished, and grey text reads as disabled.
         var identity: [NSView] = []
         if let icon = identityIcon() { identity.append(icon) }
         if !options.app.isEmpty {
-            identity.append(text(options.app, 11, .medium, .secondaryLabelColor))
+            identity.append(text(options.app, 11, .semibold, .labelColor))
         }
         if !options.source.isEmpty {
             identity.append(text(options.source, 11, .semibold, options.accent))
         }
         if !options.subtitle.isEmpty {
-            identity.append(text(options.subtitle, 11, .regular, .tertiaryLabelColor))
+            identity.append(text(options.subtitle, 11, .regular, .labelColor))
         }
 
         compactButton = Glyph(symbol: options.compact ? "chevron.down" : "chevron.up",
@@ -1945,17 +1950,31 @@ final class Pager: NSObject, NSWindowDelegate, NSMenuDelegate {
         controls.orientation = .horizontal
         controls.spacing = 1 * theme.scale
 
+        // A pinned panel can sit for hours, and by then "it failed" needs a
+        // when. It lives in the header row, in the header's own style, so it
+        // lines up with the controls in every panel and survives compact mode.
+        var trailing: [NSView] = [controls]
+        if options.timestamp {
+            let stamp = text(DateFormatter.localizedString(from: shownAt, dateStyle: .none, timeStyle: .short),
+                             11, .regular, .labelColor)
+            stamp.toolTip = DateFormatter.localizedString(from: shownAt, dateStyle: .full, timeStyle: .medium)
+            stamp.setContentCompressionResistancePriority(.required, for: .horizontal)
+            stamp.setContentHuggingPriority(.required, for: .horizontal)
+            trailing.insert(stamp, at: 0)
+        }
+
         let heading = text(options.title, 13.5, .semibold, .labelColor, lines: 3)
         var rows: [NSView] = []
         var stretch: [NSView] = []
+        var header: NSView?
         var prose: [NSView] = []
         var titleRows = 2
 
-        // With nothing to say about who raised it, the header would be an empty
-        // band with four controls floating at its right and the title pushed
-        // down under it. In that case the title takes the row itself.
-        if identity.isEmpty {
-            let combined = NSStackView(views: [heading, spacer(), controls])
+        // With nothing to say about who raised it or when, the header would be
+        // an empty band with four controls floating at its right and the title
+        // pushed down under it. In that case the title takes the row itself.
+        if identity.isEmpty && !options.timestamp {
+            let combined = NSStackView(views: [heading, spacer()] + trailing)
             combined.orientation = .horizontal
             combined.alignment = .top
             combined.spacing = theme.inlineGap
@@ -1963,12 +1982,13 @@ final class Pager: NSObject, NSWindowDelegate, NSMenuDelegate {
             stretch = [combined]
             titleRows = 1
         } else {
-            let header = NSStackView(views: identity + [spacer(), controls])
-            header.orientation = .horizontal
-            header.alignment = .centerY
-            header.spacing = theme.inlineGap
-            rows = [header, heading]
-            stretch = [header, heading]
+            let bar = NSStackView(views: identity + [spacer()] + trailing)
+            bar.orientation = .horizontal
+            bar.alignment = .centerY
+            bar.spacing = theme.inlineGap
+            rows = [bar, heading]
+            stretch = [bar, heading]
+            header = bar
         }
 
         // Caption sits directly under the title it describes, as plain dim text.
@@ -1981,7 +2001,7 @@ final class Pager: NSObject, NSWindowDelegate, NSMenuDelegate {
             rows.append(caption)
         }
         if !options.body.isEmpty {
-            let paragraph = text(options.body, 11.5, .regular, .secondaryLabelColor, lines: 0)
+            let paragraph = text(options.body, 11.5, .regular, .labelColor, lines: 0)
             rows.append(paragraph)
             prose.append(paragraph)
         }
@@ -2020,6 +2040,9 @@ final class Pager: NSObject, NSWindowDelegate, NSMenuDelegate {
         column.alignment = .leading
         column.spacing = theme.rowGap
         column.translatesAutoresizingMaskIntoConstraints = false
+        // The header row is as tall as its 20pt controls, which already leaves
+        // air above the title; a full row gap on top of that floated it.
+        if let header { column.setCustomSpacing(2 * theme.scale, after: header) }
         if column.arrangedSubviews.contains(heading) {
             column.setCustomSpacing(theme.rowGap * 0.45, after: heading)
         }
@@ -2807,6 +2830,7 @@ enum Main {
               --sound <name|path>    a bundled sound, a .wav path, or none
               --pinned               start pinned, no timer
               --compact              start collapsed
+              --no-timestamp         hide the time it appeared, shown by default
 
               --tour                 a guided tour of everything above
               --sounds               play the bundled sounds in turn
