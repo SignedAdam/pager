@@ -209,9 +209,7 @@ pager --title "Three takes, pick one" \
 
 ## Window behavior
 
-The header shows the time the panel appeared, in your locale's format; hover it for the full date. `--no-timestamp` leaves it out.
-
-Panel controls (top right):
+The top right corner shows the time the panel appeared, in your locale's format. `--no-timestamp` leaves it out. While the pointer is over the panel, the controls take its place:
 
 - **Collapse**: Minimizes the panel to a single line.
 - **Pin**: Keeps the panel open by disabling the timeout.

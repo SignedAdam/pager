@@ -10,15 +10,18 @@ is printed on its own line as it happens, and pager exits when the panel
 closes, so a script can read the clicks as a stream. Without `--keep-open`
 nothing changes: a click still answers and closes the panel.
 
-**A time on every panel.** The header shows when the panel appeared, so a
-pinned failure still says when it happened hours later. Hover it for the full
-date. `--no-timestamp` leaves it out.
+**A time on every panel.** The top right corner shows when the panel
+appeared, so a pinned failure still says when it happened hours later.
+`--no-timestamp` leaves it out.
 
-**A cleaner header, and no grey text.** The header row is one size, with only
-weight and the accent telling the app, source, subtitle and time apart, and the
-title sits right under it. Text that was grey (the app name, subtitle, body,
-captions, audio lengths, button icons) is now full colour, because grey reads
-as disabled.
+**A calmer panel.** The four controls (collapse, pin, remind, dismiss) appear
+only while the pointer is over the panel, in the time's place, so a panel at
+rest shows its message and nothing else. The header row is one size, with only
+weight and the accent telling the app, source and subtitle apart, and the title
+sits right under it. A panel with no app or source puts the time on the
+title's first line, and a long title there wraps instead of being cut off.
+Captions under the title are small tags. Text that was grey is full colour,
+because grey reads as disabled.
 
 ## 1.1.3
 

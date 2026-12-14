@@ -252,7 +252,7 @@ final class Glyph: NSButton {
     override func mouseExited(with event: NSEvent) { hovering = false; refresh() }
 
     private func refresh() {
-        contentTintColor = lit ? tint : (hovering ? .labelColor : .tertiaryLabelColor)
+        contentTintColor = lit ? tint : .labelColor
         layer?.backgroundColor = hovering
             ? NSColor.white.withAlphaComponent(0.10).cgColor
             : NSColor.clear.cgColor
@@ -260,20 +260,88 @@ final class Glyph: NSButton {
 }
 
 /// The panel background. Exists so a middle click anywhere on the card can
-/// dismiss it without hunting for the close control.
+/// dismiss it without hunting for the close control, and so the header can
+/// show its controls only while the pointer is over the panel.
 final class Surface: NSVisualEffectView {
     var onMiddleClick: (() -> Void)?
+    var onHover: ((Bool) -> Void)?
     override func otherMouseDown(with event: NSEvent) {
         if event.buttonNumber == 2 { onMiddleClick?() } else { super.otherMouseDown(with: event) }
     }
+
+    override func updateTrackingAreas() {
+        trackingAreas.forEach(removeTrackingArea)
+        addTrackingArea(NSTrackingArea(rect: bounds,
+                                       options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect],
+                                       owner: self))
+        super.updateTrackingAreas()
+    }
+
+    override func mouseEntered(with event: NSEvent) { onHover?(true) }
+    override func mouseExited(with event: NSEvent) { onHover?(false) }
 }
 
-/// A small caption label. Used instead of joining metadata with separators,
-/// which is what made the old meta row read as a run-on sentence. Full
-/// colour: grey text reads as disabled.
+/// The top right corner: the time the panel appeared, and while the pointer is
+/// over the panel the controls in its place. Four controls on every panel at
+/// rest were clutter; Notification Center makes the same trade. The slot is as
+/// wide as the controls either way, so nothing moves when they appear.
+final class HeaderSlot: NSView {
+    private let stamp: NSTextField?
+    private let controls: NSView
+    private var stampY: NSLayoutConstraint?
+
+    init(stamp: NSTextField?, controls: NSView) {
+        self.stamp = stamp
+        self.controls = controls
+        super.init(frame: .zero)
+        translatesAutoresizingMaskIntoConstraints = false
+        controls.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(controls)
+        var constraints = [
+            controls.leadingAnchor.constraint(equalTo: leadingAnchor),
+            controls.trailingAnchor.constraint(equalTo: trailingAnchor),
+            controls.topAnchor.constraint(equalTo: topAnchor),
+            controls.bottomAnchor.constraint(equalTo: bottomAnchor),
+        ]
+        if let stamp {
+            stamp.translatesAutoresizingMaskIntoConstraints = false
+            addSubview(stamp)
+            let y = stamp.centerYAnchor.constraint(equalTo: centerYAnchor)
+            stampY = y
+            constraints += [stamp.trailingAnchor.constraint(equalTo: trailingAnchor), y]
+        }
+        NSLayoutConstraint.activate(constraints)
+        setContentHuggingPriority(.required, for: .horizontal)
+        setContentCompressionResistancePriority(.required, for: .horizontal)
+        reveal(false)
+    }
+
+    required init?(coder: NSCoder) { nil }
+
+    /// Beside a title rather than in a header row, the time sits on the
+    /// title's first baseline. Centring an 11pt time on a 13.5pt line is what
+    /// made it look misaligned.
+    func align(toBaselineOf view: NSView) {
+        guard let stamp else { return }
+        stampY?.isActive = false
+        stampY = stamp.firstBaselineAnchor.constraint(equalTo: view.firstBaselineAnchor)
+        stampY?.isActive = true
+    }
+
+    func reveal(_ on: Bool) {
+        controls.isHidden = !on
+        stamp?.isHidden = on
+    }
+}
+
+/// A small tag under the title. A faint fill sets it apart from the body text
+/// without dimming it: grey text reads as disabled.
 final class Chip: NSView {
     init(_ text: String, theme: Theme, emphasis: Bool) {
         super.init(frame: .zero)
+        wantsLayer = true
+        layer?.cornerRadius = theme.chipRadius
+        layer?.backgroundColor = NSColor.white.withAlphaComponent(0.09).cgColor
         let label = NSTextField(labelWithString: text)
         label.font = emphasis ? theme.font(10.5, .semibold) : theme.font(10.5, .regular)
         label.textColor = .labelColor
@@ -281,10 +349,10 @@ final class Chip: NSView {
         label.translatesAutoresizingMaskIntoConstraints = false
         addSubview(label)
         NSLayoutConstraint.activate([
-            label.leadingAnchor.constraint(equalTo: leadingAnchor),
-            label.trailingAnchor.constraint(equalTo: trailingAnchor),
-            label.topAnchor.constraint(equalTo: topAnchor),
-            label.bottomAnchor.constraint(equalTo: bottomAnchor),
+            label.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 6 * theme.scale),
+            label.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -6 * theme.scale),
+            label.topAnchor.constraint(equalTo: topAnchor, constant: 2 * theme.scale),
+            label.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -2 * theme.scale),
         ])
         setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
     }
@@ -1951,38 +2019,41 @@ final class Pager: NSObject, NSWindowDelegate, NSMenuDelegate {
         controls.spacing = 1 * theme.scale
 
         // A pinned panel can sit for hours, and by then "it failed" needs a
-        // when. It lives in the header row, in the header's own style, so it
-        // lines up with the controls in every panel and survives compact mode.
-        var trailing: [NSView] = [controls]
+        // when. Always the header's own 11pt style, wherever it sits.
+        var stamp: NSTextField?
         if options.timestamp {
-            let stamp = text(DateFormatter.localizedString(from: shownAt, dateStyle: .none, timeStyle: .short),
-                             11, .regular, .labelColor)
-            stamp.toolTip = DateFormatter.localizedString(from: shownAt, dateStyle: .full, timeStyle: .medium)
-            stamp.setContentCompressionResistancePriority(.required, for: .horizontal)
-            stamp.setContentHuggingPriority(.required, for: .horizontal)
-            trailing.insert(stamp, at: 0)
+            stamp = text(DateFormatter.localizedString(from: shownAt, dateStyle: .none, timeStyle: .short),
+                         11, .regular, .labelColor)
         }
+        let slot = HeaderSlot(stamp: stamp, controls: controls)
+        blur.onHover = { [weak slot] in slot?.reveal($0) }
 
         let heading = text(options.title, 13.5, .semibold, .labelColor, lines: 3)
         var rows: [NSView] = []
         var stretch: [NSView] = []
         var header: NSView?
+        var titleRow: NSView = heading
         var prose: [NSView] = []
         var titleRows = 2
 
-        // With nothing to say about who raised it or when, the header would be
-        // an empty band with four controls floating at its right and the title
-        // pushed down under it. In that case the title takes the row itself.
-        if identity.isEmpty && !options.timestamp {
-            let combined = NSStackView(views: [heading, spacer()] + trailing)
+        // With nothing to say about who raised it, a header row would hold only
+        // the time, alone at the right. The title takes that row instead, with
+        // the time on its first baseline and the room the slot needs kept free,
+        // so a long title wraps instead of being cut off.
+        if identity.isEmpty {
+            let combined = NSStackView(views: [heading, spacer(), slot])
             combined.orientation = .horizontal
             combined.alignment = .top
             combined.spacing = theme.inlineGap
+            heading.preferredMaxLayoutWidth = width - theme.pad * 2
+                - slot.fittingSize.width - theme.inlineGap * 2
+            slot.align(toBaselineOf: heading)
             rows = [combined]
             stretch = [combined]
             titleRows = 1
+            titleRow = combined
         } else {
-            let bar = NSStackView(views: identity + [spacer()] + trailing)
+            let bar = NSStackView(views: identity + [spacer(), slot])
             bar.orientation = .horizontal
             bar.alignment = .centerY
             bar.spacing = theme.inlineGap
@@ -1991,13 +2062,13 @@ final class Pager: NSObject, NSWindowDelegate, NSMenuDelegate {
             header = bar
         }
 
-        // Caption sits directly under the title it describes, as plain dim text.
+        // Tags sit directly under the title they describe.
         if !options.chips.isEmpty {
             let caption = NSStackView(views: options.chips.enumerated().map {
                 Chip($1, theme: theme, emphasis: $0 == 0)
             })
             caption.orientation = .horizontal
-            caption.spacing = 9 * theme.scale
+            caption.spacing = 4 * theme.scale
             rows.append(caption)
         }
         if !options.body.isEmpty {
@@ -2043,9 +2114,7 @@ final class Pager: NSObject, NSWindowDelegate, NSMenuDelegate {
         // The header row is as tall as its 20pt controls, which already leaves
         // air above the title; a full row gap on top of that floated it.
         if let header { column.setCustomSpacing(2 * theme.scale, after: header) }
-        if column.arrangedSubviews.contains(heading) {
-            column.setCustomSpacing(theme.rowGap * 0.45, after: heading)
-        }
+        column.setCustomSpacing(theme.rowGap * 0.45, after: titleRow)
         blur.addSubview(column)
 
         progress = NSView()
