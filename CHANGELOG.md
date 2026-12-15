@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.2.0
 
 **Panels that stay open while you click.** `--keep-open` makes a button run its
 command and leave the panel on screen, so one panel can open a checklist, two
