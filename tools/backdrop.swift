@@ -18,7 +18,8 @@ final class Gradient: NSView {
 
 let app = NSApplication.shared
 app.setActivationPolicy(.accessory)
-let screen = NSScreen.main ?? NSScreen.screens[0]
+// Display 0, where tools/shoot.py places every panel, not whichever is focused.
+let screen = NSScreen.screens[0]
 let window = NSWindow(contentRect: screen.frame, styleMask: [.borderless],
                       backing: .buffered, defer: false)
 // Just below the panels, so floating overlays and menu bars from other apps

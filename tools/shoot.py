@@ -26,15 +26,19 @@ LIME, RED, GREEN, BLUE, PURPLE = "#c7ff00", "#ff5f57", "#28c840", "#5ac8fa", "#b
 
 
 def screen():
+    # Everything is shot on display 0, the one with the menu bar: its origin is
+    # the origin of screencapture's coordinates. The focused screen moves with
+    # the user, and on two monitors it threw every captured region off.
     out = subprocess.run([PAGER, "--screen"], capture_output=True, text=True).stdout
-    # --screen also lists each display, whose fields are not plain integers.
-    values = {}
-    for line in out.strip().splitlines():
+    frame_h = visible = None
+    for line in out.splitlines():
         parts = line.split()
-        if parts[0] in ("visible", "frame", "primary", "screens"):
-            values[parts[0]] = [int(n) for n in parts[1:]]
-    frame_h = values["frame"][3]
-    visible = values["visible"]
+        if parts[:1] == ["primary"]:
+            frame_h = int(parts[2])
+        found = re.match(r"display 0 (\d+)x(\d+) at (-?\d+),(-?\d+)", line)
+        if found:
+            width, height, x, y = (int(n) for n in found.groups())
+            visible = (x, y, width, height)
     # The backdrop sits below the menu bar, so anything captured above the
     # visible area would show the real desktop's menu bar instead.
     ceiling = frame_h - (visible[1] + visible[3])
@@ -47,7 +51,7 @@ FRAME_H, SCREEN_W, CEILING = screen()
 def raise_panel(args, seconds=240):
     """Start a panel and return (process, rect) once it has told us where it is."""
     env = dict(os.environ, PAGER_DEBUG="1")
-    process = subprocess.Popen([PAGER] + args + ["--seconds", str(seconds)],
+    process = subprocess.Popen([PAGER] + args + ["--seconds", str(seconds), "--display", "0"],
                                stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
                                text=True, env=env)
     deadline = time.time() + 8
